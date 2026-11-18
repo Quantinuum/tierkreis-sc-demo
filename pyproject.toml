@@ -4,21 +4,30 @@ version = "0.1.0"
 description = "Rust-orchestrated typed Tierkreis FMO2 pUCCD and SQD/SBD applications"
 readme = "README.md"
 authors = [
-    { name = "Philipp Seitz", email = "philipp.seitz@quantinuum.com" }
+    { name = "Philipp Seitz", email = "philipp.seitz@quantinuum.com" },
+    { name = "John Children", email = "john.children@quantinuum.com" },
 ]
 requires-python = ">=3.12"
 dependencies = [
     "tierkreis==3.0.0rc3",
-    "tkr-fmo-control-worker-impl",
-    "tkr-fmo-chemistry-worker-impl",
-    "tkr-fmo-quantum-worker-impl",
+    "tkr-fmo-pyscf-worker",
+    "tkr-fmo-puccd-worker",
     "tkr-sqd-control-worker-impl",
     "tkr-sqd-quantum-worker-impl",
     "tkr-sqd-sbd-worker",
 ]
 
 [dependency-groups]
-dev = ["tierkreis[stubs]==3.0.0rc3", "pyright", "pytest>=8"]
+dev = [
+    "tierkreis[stubs]==3.0.0rc3",
+    "pyright>=1.1.414",
+    "pytest>=8",
+    "ruff>=0.17.4",
+]
+workers = [
+    "tkr-fmo-pyscf-worker-impl",
+    "tkr-fmo-puccd-worker-impl",
+]
 qfw = [
     "PyYAML",
     "jsonschema>=4",
@@ -34,25 +43,25 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/fmo_vqe", "src/sqd_sbd", "tkr"]
+packages = ["src/sqd_sbd", "tkr"]
 exclude = ["tkr/workers/**"]
 
 [tool.uv.workspace]
 members = [
-    "tkr/workers/fmo_*",
-    "tkr/workers/fmo_*/api",
+    "tkr/workers/fmo_pyscf_worker",
+    "tkr/workers/fmo_puccd_worker",
+    "tkr/workers/fmo_pyscf_worker/api",
+    "tkr/workers/fmo_puccd_worker/api",
     "tkr/workers/sqd_control_worker",
     "tkr/workers/sqd_quantum_worker",
     "tkr/workers/sqd_*/api",
 ]
 
 [tool.uv.sources]
-tkr-fmo-control-worker = { workspace = true }
-tkr-fmo-chemistry-worker = { workspace = true }
-tkr-fmo-quantum-worker = { workspace = true }
-tkr-fmo-control-worker-impl = { workspace = true }
-tkr-fmo-chemistry-worker-impl = { workspace = true }
-tkr-fmo-quantum-worker-impl = { workspace = true }
+tkr-fmo-pyscf-worker = { workspace = true }
+tkr-fmo-puccd-worker = { workspace = true }
+tkr-fmo-pyscf-worker-impl = { workspace = true }
+tkr-fmo-puccd-worker-impl = { workspace = true }
 tkr-sqd-control-worker = { workspace = true }
 tkr-sqd-quantum-worker = { workspace = true }
 tkr-sqd-sbd-worker = { workspace = true }
@@ -63,5 +72,4 @@ tkr-sqd-quantum-worker-impl = { workspace = true }
 target-version = "py313"
 
 [tool.ruff.lint.per-file-ignores]
-"tkr/graphs/shared.py" = ["F821", "UP040"]
 "tkr/graphs/sqd.py" = ["F821", "UP040"]

@@ -1,8 +1,15 @@
 {
   "manifest": "examples/he4_manifest.json",
   "settings": {
-    "amplitude_budget": 1000,
-    "orbital_budget": 1000,
-    "macro_budget": 20
+    "maxiter_macro": 20,
+    "maxiter_amps": 1000,
+    "maxiter_orbs": 1000,
+    "thresh_macro": 1e-07,
+    "thresh_amps": 1e-05,
+    "thresh_orbs": 1e-10,
+    "amplitude_chunk_size": 20,
+    "orbital_chunk_size": 20,
+    "alpha": 0.01,
+    "diag": false
   }
 }

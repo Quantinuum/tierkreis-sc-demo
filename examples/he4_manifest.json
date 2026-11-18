@@ -1,6 +1,6 @@
 {
   "reference_revision": "afcd8f7cda176114c4ce6db2cd9f92d79bc2d9a0",
-  "directory": "examples/He4",
+  "directory": "He4",
   "fragments": [
     {"identifier": "m1", "monomers": ["m1"], "file": "He1-4.FCIDUMP-1-1"},
     {"identifier": "m2", "monomers": ["m2"], "file": "He1-4.FCIDUMP-1-2"},

@@ -26,7 +26,6 @@ poll_interval_secs = 1
 resources = { nodes = 1, cores_per_node = 1 }
 
 [executors.slurm.worker_commands]
-fmo_quantum_worker = ["bash", "tkr/qfw/launch.sh", "tkr/workers/fmo_quantum_worker/tkr_fmo_quantum_worker_impl/main.py"]
 sqd_quantum_worker = ["bash", "tkr/qfw/launch.sh", "tkr/workers/sqd_quantum_worker/tkr_sqd_quantum_worker_impl/main.py"]
 sqd_sbd_worker = ["tkr/workers/sqd_sbd_worker/native/diag"]
 

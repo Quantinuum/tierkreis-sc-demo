@@ -35,9 +35,10 @@ execution path, see [CLUSTER.md](CLUSTER.md).**
 ### FMO
 
 This is a fully parallelizable VQE application.
-Multiple parallel VQE omptimization rounds can be launched through a `map` node.
+Multiple parallel VQE optimization rounds can be launched through a `map` node.
 The workflow showcases the parallelization capabilities of Tierkreis.
-The inputs are generated from an GAMESS FCIDUMP, which could be part of the workflow but isn't due to licenssing reasons.
+The inputs are generated from GAMESS FCIDUMPs, which are supplied rather than
+generated in the workflow because of licensing restrictions.
 
 
 | Upstream example | Project input | Computation |
@@ -46,18 +47,24 @@ The inputs are generated from an GAMESS FCIDUMP, which could be part of the work
 | [2: He2 from FCIDUMP](https://github.com/openQSE/chemistry_he/blob/afcd8f7cda176114c4ce6db2cd9f92d79bc2d9a0/example_2_He2_from_FCIDUMP.py) | [example_2_He2_input.json](examples/example_2_He2_input.json) | One supplied dimer FCIDUMP, alternating amplitude/orbital optimization |
 | [3: He4 FMO-VQE](https://github.com/openQSE/chemistry_he/blob/afcd8f7cda176114c4ce6db2cd9f92d79bc2d9a0/example_3_He4_FMO_VQE.py) | [example_3_He4_input.json](examples/example_3_He4_input.json) | Four monomers and six dimers, independent solves, FMO2 reduction |
 
-| Worker | Local executor | Cluster context / executor |
-| --- | --- | --- |
-| [Control](tkr/workers/fmo_control_worker/README.md): manifest loading, optimizer feedback, convergence, FMO2 | `subprocess` | `control` / `subprocess` |
-| [Chemistry](tkr/workers/fmo_chemistry_worker/README.md): PySCF, FCIDUMP, contraction, derivatives, rotations | `subprocess` | `chemistry` / `slurm` |
-| [Quantum](tkr/workers/fmo_quantum_worker/README.md): circuit/job preparation | `subprocess` | `control` / `subprocess` |
-| Quantum: measurements | `subprocess` | `quantum` / `slurm` |
+Example 2 accepts any supplied dimer FCIDUMP; the bundled input selects
+`examples/He4/He1-4.FCIDUMP-2-1`. Example 3 uses the explicit
+[He4 connectivity manifest](examples/he4_manifest.json). Its composable fragment,
+collection, and FMO2 graphs are documented in the
+[FMO-VQE graph guide](tkr/graphs/fmo_vqe/README.md#full-fmo2-workflow-example-3).
+The upstream integrals are bundled under [examples/He4](examples/He4), so the
+examples do not require GAMESS or a reference checkout.
+
+The FMO graphs use a PySCF worker for molecular setup and a pUCCD worker for
+fragment loading, optimization, convergence, and FMO2 reduction. Example 1
+performs one amplitude/orbital pass; examples 2 and 3 include the macro loop.
+Budget exhaustion is reported as non-convergence.
 
 
 ### SQD
 
 This workflow adapts a simple SQD implementation.
-It showcases the use of HPC resources and the use of a C++ native binary inside the workflow by eposing its API.
+It showcases HPC resources and a C++ native binary exposed through its API.
 
 [tkr/graphs/sqd.py](tkr/graphs/sqd.py) ports qcsc-prefect's
 [`sqd`](https://github.com/qiskit-community/qcsc-prefect/blob/bf820ee7ed866ae5e867e48c5996076f6248b939/algorithms/sbd/sbd/main.py#L117)
@@ -71,23 +78,22 @@ It showcases the use of HPC resources and the use of a C++ native binary inside 
 | [SQD quantum](tkr/workers/sqd_quantum_worker/README.md): LUCJ via ffsim/Qiskit; Aer or QFw | `sqd_quantum` | subprocess | Slurm + QFw |
 | [SBD](tkr/workers/sqd_sbd_worker/README.md): native MPI worker with a TypeSpec graph API | `sbd` | subprocess | Slurm, `srun` |
 
-##  Setup and execution
+## Local setup and execution
 
-To set up the project 
+Requires Python 3.12+ and `uv`. The project pins `tierkreis==3.0.0rc3`.
+
 ```sh
 git clone ...
 uv sync
 ```
 
-Currently running is only supported on the qfw cluster
-
 To run from the project root
 ```sh
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-uv run tkr run -g tkr.graphs.he:workflow -i examples/example_1_He_input.json --profile qfw-slurm  --timeout 86400 -o
-uv run tkr run -g tkr.graphs.he2:workflow -i examples/example_2_He2_input.json --profile qfw-slurm  --timeout 86400 -o
-uv run tkr run -g tkr.graphs.he4:workflow -i examples/example_3_He4_input.json --profile qfw-slurm  --timeout 86400 -o
-uv run tkr run -g tkr.graphs.sqd:workflow -i examples/sqd_he2_input.json --profile qfw-slurm --timeout 86400 -o
+uv run --group workers tkr run -g fmo_vqe.examples:example_1 -i examples/example_1_He_input.json --profile local --timeout 86400 -o
+uv run --group workers tkr run -g fmo_vqe.examples:example_2 -i examples/example_2_He2_input.json --profile local --timeout 86400 -o
+uv run --group workers tkr run -g fmo_vqe.examples:example_3 -i examples/example_3_He4_input.json --profile local --timeout 86400 -o
+uv run tkr run -g tkr.graphs.sqd:workflow -i examples/sqd_he2_input.json --profile local --timeout 86400 -o
 ```
 
 The runs are configured in `runtime.toml` and uses the local `.runtime` directory to store the workflow states.
@@ -150,3 +156,41 @@ reservation limit (for example, 4096).
 `logging_config.otel_endpoint` in [runtime.toml](runtime.toml); it is independent
 of worker profiles. To change collectors, update the runtime logging endpoint
 and profile environments.
+
+## Scientific cross-reference
+
+All source links pin the tested upstream revision. The pUCCD implementation,
+including integral loading, ansatz construction, amplitude and orbital
+optimization, is in
+[puccd.py](tkr/workers/fmo_puccd_worker/tkr_fmo_puccd_worker_impl/puccd.py).
+The workflow-facing tasks and FMO2 reduction are in
+[impl.py](tkr/workers/fmo_puccd_worker/tkr_fmo_puccd_worker_impl/impl.py).
+
+The FMO2 total is `sum_i E(i) + sum_{i<j} (E(i,j) - E(i) - E(j))`.
+Nuclear constants are included once per fragment. Example 3 validates unique
+fragment identifiers and dimer references to supplied monomers. It accepts a
+selected subset of dimer pairs and does not require all possible pairs.
+
+## Tests and validation
+
+```sh
+just lint
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  uv run --group workers python -m unittest discover -s tests -v
+```
+
+The optional scientific comparison additionally requires a sibling
+`chemistry_he` checkout and `CHEMISTRY_HE_REFERENCE` pointing to it. See the
+[FMO-VQE graph guide](tkr/graphs/fmo_vqe/README.md) for the exact command and
+tolerances.
+
+## Runtime/deployment limitations
+
+- GAMESS execution and video recording are deliberately removed.
+- Tierkreis is pinned to the `3.0.0rc3` release candidate. Upgrade the pin and
+  regenerate `uv.lock` when a newer compatible release is adopted.
+- Rust HPC profiles select static resource envelopes, not arbitrary dynamic
+  graph-derived scheduler requests. Change reservation bounds in the quantum
+  profile's scheduler arguments; no matching worker environment is required.
+- Per-task Slurm submission and QFw setup favor isolation over minimum latency.
+  No application-managed persistent QPU allocation/pooling is implemented.
